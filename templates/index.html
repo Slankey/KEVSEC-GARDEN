@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Garden Intelligence</title>
+<!-- PWA / iOS -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Garden">
+<meta name="theme-color" content="#0f1a0d">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=13">
+<script>
+(function(){
+  var t = localStorage.getItem('garden-theme');
+  if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches))
+    document.documentElement.classList.add('dark');
+})();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-left">
+    <span class="header-logo">🌱</span>
+    <div>
+      <div class="header-title">Maslanka Garden</div>
+      <div class="header-sub" id="header-location-sub">Loading location…</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="theme-toggle" id="btn-theme" aria-label="Toggle theme">
+      <span class="moon">☾</span>
+      <span class="sun">☀</span>
+    </button>
+    <a href="/settings" class="logout-btn" title="Location Settings">⚙</a>
+    <a href="/logout" class="logout-btn">Sign Out</a>
+  </div>
+</header>
+
+<!-- iOS add-to-home banner -->
+<div id="ios-banner" class="ios-banner" style="display:none">
+  <span>📱 Tap <strong>Share → Add to Home Screen</strong> for the best experience</span>
+  <button id="ios-banner-close" class="ios-banner-close">✕</button>
+</div>
+
+<nav class="tab-nav" id="desktop-tab-nav">
+  <button class="tab-btn active" data-tab="today">Today</button>
+  <button class="tab-btn" data-tab="watering">Watering</button>
+  <button class="tab-btn" data-tab="mowing">Mowing</button>
+  <button class="tab-btn" data-tab="plants">Plants &amp; Photos</button>
+  <button class="tab-btn" data-tab="invasive">Invasive Species</button>
+  <button class="tab-btn" data-tab="report">Daily Report</button>
+</nav>
+
+<main class="main-content">
+
+<!-- ═══ TODAY ═══ -->
+<section id="tab-today" class="tab-section active">
+  <div id="today-loading" class="loading-banner">
+    <span class="loading-spinner"></span> Loading garden data from Open-Meteo &amp; USDA Zone 5b…
+  </div>
+  <div id="today-content" style="display:none">
+
+    <!-- Location strip -->
+    <div class="location-strip">
+      <div>
+        <div class="location-text" id="location-text">Port Washington, WI 53074 — USDA Zone 5b</div>
+        <div class="location-sub" id="location-sub"></div>
+      </div>
+      <div id="frost-badge" class="frost-badge"></div>
+    </div>
+
+    <!-- Hero cards -->
+    <div class="hero-grid">
+      <div class="hero-card" id="hero-mow">
+        <div class="hero-icon">🌿</div>
+        <div class="hero-label">Last Mowed</div>
+        <div class="hero-value" id="hero-mow-val">—</div>
+        <div class="hero-sub" id="hero-mow-sub"></div>
+        <div class="hero-hint">Lawn should be mowed every 5–7 days during growing season</div>
+      </div>
+      <div class="hero-card" id="hero-water">
+        <div class="hero-icon">💧</div>
+        <div class="hero-label">Water Today</div>
+        <div class="hero-value" id="hero-water-val">—</div>
+        <div class="hero-sub" id="hero-water-sub"></div>
+        <div class="hero-hint">Based on rainfall deficit vs each plant's weekly water need</div>
+      </div>
+      <div class="hero-card" id="hero-weather">
+        <div class="hero-icon">🌤</div>
+        <div class="hero-label">Today's Weather</div>
+        <div class="hero-value" id="hero-weather-val">—</div>
+        <div class="hero-sub" id="hero-weather-sub"></div>
+        <div class="hero-hint">Forecast from Open-Meteo hourly model · updated every 3 hrs</div>
+      </div>
+    </div>
+
+    <!-- Rain pills -->
+    <div class="rain-row">
+      <div class="stat-pill" id="rain-pill-7d">🌧 —</div>
+      <div class="stat-pill" id="rain-pill-3d">⛅ —</div>
+      <div class="stat-pill" id="rain-pill-14d">📅 —</div>
+    </div>
+    <p class="section-blurb">Rainfall totals from Open-Meteo ERA5 historical + hourly forecast. Used to calculate if your plants still need watering.</p>
+
+    <!-- 7-day strip -->
+    <h2 class="section-title">📅 7-Day Forecast &amp; Watering</h2>
+    <p class="section-blurb">
+      Each day shows high/low temp, expected rain, and watering recommendations.
+      <span class="blurb-chip blurb-blue">💧 Water</span> = deficit detected &nbsp;
+      <span class="blurb-chip blurb-green">✓ Skip</span> = moisture is adequate &nbsp;
+      <span class="blurb-chip blurb-rain">🌧 Rain</span> = forecast rain covers need.
+      The colored bar shows rain probability.
+    </p>
+    <div class="week-strip" id="week-strip"></div>
+
+    <!-- Plant status -->
+    <h2 class="section-title">🌱 Plant Status</h2>
+    <p class="section-blurb">Water deficit is calculated as the plant's weekly water need minus effective rainfall over the past 7 days. The ring gauge shows how much of the need is still unmet. Green ring = satisfied, orange/red = needs water.</p>
+    <div class="plant-grid" id="plant-grid"></div>
+
+    <!-- Soil moisture -->
+    <h2 class="section-title">🌍 Soil Moisture</h2>
+    <p class="section-blurb">Volumetric water content (% of soil volume that is water) from the Open-Meteo ERA5 land model, updated hourly using your exact GPS coordinates. Three depths are measured independently — surface dries fastest, root zone holds moisture longest.</p>
+
+    <div class="soil-legend">
+      <div class="legend-item legend-dry">🔴 Very Dry &lt;15%</div>
+      <div class="legend-item legend-low">🟠 Low 15–25%</div>
+      <div class="legend-item legend-ok">🟢 Good 25–40%</div>
+      <div class="legend-item legend-wet">🔵 Saturated &gt;40%</div>
+    </div>
+
+    <div class="soil-panel">
+      <div class="soil-header">
+        <div class="soil-title">Open-Meteo ERA5 Soil Model · <span id="soil-location-label">Loading…</span></div>
+        <div class="soil-source-badge" id="soil-coords-badge">updated hourly</div>
+      </div>
+      <div class="soil-bar-row">
+        <div class="soil-label">🌱 Surface <small>(0–1 cm)</small></div>
+        <div class="soil-bar-wrap">
+          <div class="soil-bar-track"><div class="soil-bar-fill" id="soil-surface-bar" style="width:0%"></div></div>
+          <span class="soil-pct" id="soil-surface-pct">—</span>
+          <span class="soil-interpretation" id="soil-surface-int"></span>
+        </div>
+      </div>
+      <div class="soil-note">↑ The very top of the soil. Dries out quickly after rain. Important for seeds and shallow-rooted plants.</div>
+      <div class="soil-bar-row">
+        <div class="soil-label">🌿 Shallow <small>(1–3 cm)</small></div>
+        <div class="soil-bar-wrap">
+          <div class="soil-bar-track"><div class="soil-bar-fill" id="soil-shallow-bar" style="width:0%"></div></div>
+          <span class="soil-pct" id="soil-shallow-pct">—</span>
+          <span class="soil-interpretation" id="soil-shallow-int"></span>
+        </div>
+      </div>
+      <div class="soil-note">↑ Where most annual plant roots live. This is the layer most affected by regular watering.</div>
+      <div class="soil-bar-row">
+        <div class="soil-label">🌳 Root Zone <small>(3–9 cm)</small></div>
+        <div class="soil-bar-wrap">
+          <div class="soil-bar-track"><div class="soil-bar-fill" id="soil-root-bar" style="width:0%"></div></div>
+          <span class="soil-pct" id="soil-root-pct">—</span>
+          <span class="soil-interpretation" id="soil-root-int"></span>
+        </div>
+      </div>
+      <div class="soil-note">↑ Deep root zone for established shrubs, trees, and lawn. Stays moist longer but takes longer to recharge.</div>
+    </div>
+
+  </div><!-- end today-content -->
+</section>
+
+<!-- ═══ WATERING ═══ -->
+<section id="tab-watering" class="tab-section">
+  <h2 class="section-title">💧 7-Day Watering Schedule</h2>
+  <p class="section-blurb">
+    The schedule calculates each plant's water deficit by comparing its weekly water need to recent and forecast rainfall.
+    <span class="blurb-chip blurb-blue">💧 WATER</span> = deficit exceeds threshold, manual watering recommended &nbsp;
+    <span class="blurb-chip blurb-rain">🌧 rain</span> = forecast covers it &nbsp;
+    <span class="blurb-chip blurb-green">✓ skip</span> = moisture is sufficient.
+  </p>
+  <div class="schedule-wrap">
+    <table class="schedule-table" id="water-schedule-table">
+      <thead><tr><th>Plant</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2 class="section-title" style="margin-top:2rem">📝 Log a Watering Event</h2>
+  <p class="section-blurb">Recording manual watering events updates the deficit calculation so the schedule stays accurate. Enter how much water you applied in inches (e.g., 0.5" ≈ 30 min with a typical sprinkler).</p>
+  <form class="log-form" id="water-log-form">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Plant</label>
+        <select id="wl-plant" name="plant">
+          <!-- populated by populatePlantSelects() -->
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="wl-date" name="date">
+      </div>
+      <div class="form-group">
+        <label>Amount (inches)</label>
+        <input type="number" id="wl-amount" name="amount_in" step="0.1" min="0" placeholder="0.5">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="flex:3">
+        <label>Note (optional)</label>
+        <input type="text" id="wl-note" name="note" placeholder="Hose, drip, sprinkler…">
+      </div>
+      <div class="form-group" style="justify-content:flex-end">
+        <label>&nbsp;</label>
+        <button type="submit" class="log-btn">Log Watering Event</button>
+      </div>
+    </div>
+  </form>
+
+  <div id="watering-history-section" style="display:none">
+  <h2 class="section-title" style="margin-top:2rem">📋 Watering History</h2>
+  <div class="schedule-wrap">
+    <table class="log-table" id="water-log-table">
+      <thead><tr><th>Date</th><th>Plant</th><th>Amount</th><th>Note</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  </div>
+
+  <h2 class="section-title" style="margin-top:2rem">🌧 7-Day Precipitation History</h2>
+  <p class="section-blurb">Actual rainfall from Open-Meteo historical data for your location. Bars represent total rainfall per day in inches.</p>
+  <div id="rain-chart"></div>
+</section>
+
+<!-- ═══ MOWING ═══ -->
+<section id="tab-mowing" class="tab-section">
+  <div class="mow-status-card">
+    <div class="mow-days-label">Days Since Last Mow</div>
+    <div class="mow-days" id="mow-days">—</div>
+    <div class="mow-status-badge" id="mow-status-badge"></div>
+    <div class="mow-msg" id="mow-msg"></div>
+    <div class="mow-best-day" id="mow-best-day"></div>
+  </div>
+  <p class="section-blurb" style="margin-top:-10px;margin-bottom:20px">General rule: mow when grass reaches about 4 inches, never cutting more than ⅓ of the blade at once. In cool-season zones (5–6), this typically means every 5–7 days in spring/fall, every 7–10 days in summer heat.</p>
+
+  <h2 class="section-title">📅 7-Day Mowing Forecast</h2>
+  <p class="section-blurb">
+    <span class="blurb-chip blurb-green">✅ MOW</span> = dry enough, good conditions &nbsp;
+    <span class="blurb-chip blurb-rain">🌧 WET</span> = too wet — mowing now compacts soil and tears grass &nbsp;
+    <span class="blurb-chip">— SKIP</span> = conditions marginal. Wait 24 hrs after rain before mowing.
+  </p>
+  <div class="mow-strip" id="mow-strip"></div>
+
+  <h2 class="section-title" style="margin-top:2rem">🌾 Fertilizer Status</h2>
+  <p class="section-blurb">Zone 5b lawn fertilizer windows: Early Spring (slow-release N), Late Spring, Summer (only if needed), Early Fall (most important — builds root reserves), and Late Fall/Winterizer. Over-fertilizing in heat causes burn.</p>
+  <div class="fert-card" id="fert-card">
+    <div class="fert-icon">🌾</div>
+    <div class="fert-body">
+      <div class="fert-title">Lawn Fertilizer</div>
+      <div class="fert-msg" id="fert-msg">Loading…</div>
+      <div id="fert-next" style="font-size:12px;color:var(--text3);margin-top:4px"></div>
+      <div id="fert-status-badge" class="fert-badge unknown" style="margin-top:8px">—</div>
+    </div>
+  </div>
+
+  <div id="fert-log-section" style="display:none">
+  <h2 class="section-title" style="margin-top:2rem">📋 Fertilizer History</h2>
+  <div class="schedule-wrap">
+    <table class="log-table" id="fert-log-table">
+      <thead><tr><th>Date</th><th>Product</th><th>Rate</th><th>Note</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  </div>
+
+  <h2 class="section-title" style="margin-top:2rem">📝 Log a Mow</h2>
+  <p class="section-blurb">Logging a mow resets the days counter and updates the mowing recommendation on the Today tab. Optionally add a note like "edged", "bagged clippings", or "first cut of season".</p>
+  <form class="log-form" id="mow-log-form">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="ml-date" name="date">
+      </div>
+      <div class="form-group" style="flex:3">
+        <label>Note (optional)</label>
+        <input type="text" id="ml-note" name="note" placeholder="Full cut, edges only, etc.">
+      </div>
+      <div class="form-group" style="justify-content:flex-end">
+        <label>&nbsp;</label>
+        <button type="submit" class="log-btn">Log Mow</button>
+      </div>
+    </div>
+  </form>
+
+  <h2 class="section-title" style="margin-top:2rem">📋 Mow History</h2>
+  <div class="schedule-wrap">
+    <table class="log-table" id="mow-log-table">
+      <thead><tr><th>Date</th><th>Note</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══ PLANTS & PHOTOS ═══ -->
+<section id="tab-plants" class="tab-section">
+  <div class="plants-toolbar">
+    <p class="section-blurb" style="margin:0;flex:1">Plant profiles and your photo library. Upload photos to track growth — the most recent appears on the Today tab.</p>
+    <button class="add-plant-btn" onclick="openModal('modal-add-plant')">+ Add Plant</button>
+  </div>
+  <div id="plants-container"></div>
+  <div class="ai-identifier-card">
+    <div class="ai-badge ai-badge-active">🤖 Powered by Claude AI</div>
+    <div class="ai-icon">🔬</div>
+    <h3 class="ai-title">AI Plant Identifier</h3>
+    <p class="ai-desc">Snap or upload a photo — Claude AI will identify the plant, give Zone 5b care tips, and flag invasive species.</p>
+    <label class="ai-btn-label" id="ai-identify-label">
+      🌿 Identify a Plant
+      <input type="file" id="ai-photo-input" accept="image/*" capture="environment" style="display:none">
+    </label>
+    <div id="ai-result" style="display:none"></div>
+    <div class="ai-note" id="ai-note">Powered by Claude Haiku · Identifies plants from photos</div>
+  </div>
+</section>
+
+<!-- ═══ INVASIVE SPECIES ═══ -->
+<section id="tab-invasive" class="tab-section">
+  <div class="invasive-intro-card">
+    <div class="invasive-intro-icon">⚠️</div>
+    <div>
+      <p class="invasive-intro-title">Common North American Invasive Watch</p>
+      <p class="invasive-intro-body">Wisconsin DNR priority species active in Zone 5b. Active species are currently spreading or controllable this month — early removal before seed set is critical. When in doubt, bag and trash (never compost). <a href="https://dnr.wisconsin.gov/topic/invasives" target="_blank" rel="noopener" style="color:var(--warn)">Report sightings to WI DNR ↗</a></p>
+    </div>
+  </div>
+  <div class="invasive-grid" id="invasive-grid"></div>
+</section>
+
+<!-- ═══ DAILY REPORT ═══ -->
+<section id="tab-report" class="tab-section">
+  <div class="report-header">
+    <h2 class="report-title">🌱 Garden Morning Briefing</h2>
+    <div style="display:flex;align-items:center;gap:10px"><div class="report-ts" id="report-ts"></div><button id="btn-report-refresh" class="log-btn" style="padding:5px 14px;font-size:11px">↻ Refresh</button></div>
+  </div>
+  <p class="section-blurb">A full summary of current garden conditions compiled from weather forecasts, soil data, plant water models, and your mowing/watering history.</p>
+  <div id="report-loading" class="loading-banner"><span class="loading-spinner"></span> Generating report…</div>
+  <div id="report-content" style="display:none"></div>
+</section>
+
+</main>
+
+<!-- ── Mobile bottom nav ─────────────────────────────────────────────── -->
+<nav class="mobile-bottom-nav" id="mobile-bottom-nav">
+  <button class="mbn-btn active" data-tab="today">🏠<span>Today</span></button>
+  <button class="mbn-btn" data-tab="watering">💧<span>Water</span></button>
+  <button class="mbn-btn" data-tab="mowing">🌿<span>Mow</span></button>
+  <button class="mbn-btn" data-tab="plants">📷<span>Plants</span></button>
+  <button class="mbn-btn" data-tab="report">📊<span>Report</span></button>
+</nav>
+
+<!-- ── Quick-log floating bar ─────────────────────────────────────────── -->
+<div class="quick-log-bar" id="quick-log-bar">
+  <button class="ql-btn ql-water" onclick="openModal('modal-water')">💧 Water</button>
+  <button class="ql-btn ql-mow"   onclick="openModal('modal-mow')">🌿 Mow</button>
+  <button class="ql-btn ql-fert"  onclick="openModal('modal-fert')">🌱 Fertilize</button>
+</div>
+
+<!-- ── Modal: Water ───────────────────────────────────────────────────── -->
+<div class="modal-backdrop" id="modal-water" role="dialog" aria-modal="true" aria-label="Log Watering">
+  <div class="modal-box">
+    <div class="modal-header"><span class="modal-icon">💧</span> Log Watering</div>
+    <form id="modal-water-form">
+      <div class="modal-field">
+        <label>Plant</label>
+        <select id="mw-plant">
+          <!-- populated by populatePlantSelects() -->
+        </select>
+      </div>
+      <div class="modal-field">
+        <label>Date</label>
+        <input type="date" id="mw-date">
+      </div>
+      <div class="modal-field">
+        <label>Amount (inches) <small>0.5" ≈ 30 min sprinkler</small></label>
+        <input type="number" id="mw-amount" step="0.1" min="0" placeholder="0.5">
+      </div>
+      <div class="modal-field">
+        <label>Note <small>(optional)</small></label>
+        <input type="text" id="mw-note" placeholder="Hose, drip, sprinkler…">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel" onclick="closeModal('modal-water')">Cancel</button>
+        <button type="submit" class="modal-save">Log It</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Modal: Mow ────────────────────────────────────────────────────── -->
+<div class="modal-backdrop" id="modal-mow" role="dialog" aria-modal="true" aria-label="Log Mow">
+  <div class="modal-box">
+    <div class="modal-header"><span class="modal-icon">🌿</span> Log Mow</div>
+    <form id="modal-mow-form">
+      <div class="modal-field">
+        <label>Date</label>
+        <input type="date" id="mm-date">
+      </div>
+      <div class="modal-field">
+        <label>Note <small>(optional)</small></label>
+        <input type="text" id="mm-note" placeholder="Full cut, edges only, bagged…">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel" onclick="closeModal('modal-mow')">Cancel</button>
+        <button type="submit" class="modal-save">Log It</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Modal: Fertilize ──────────────────────────────────────────────── -->
+<div class="modal-backdrop" id="modal-fert" role="dialog" aria-modal="true" aria-label="Log Fertilizer">
+  <div class="modal-box">
+    <div class="modal-header"><span class="modal-icon">🌱</span> Log Fertilizer</div>
+    <form id="modal-fert-form">
+      <div class="modal-field">
+        <label>Date</label>
+        <input type="date" id="mf-date">
+      </div>
+      <div class="modal-field">
+        <label>Product</label>
+        <input type="text" id="mf-product" placeholder="e.g. Scotts Turf Builder">
+      </div>
+      <div class="modal-field">
+        <label>Rate <small>(optional)</small></label>
+        <input type="text" id="mf-rate" placeholder="e.g. 4 lb / 1000 sq ft">
+      </div>
+      <div class="modal-field">
+        <label>Note <small>(optional)</small></label>
+        <input type="text" id="mf-note" placeholder="Spreader setting, area covered…">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel" onclick="closeModal('modal-fert')">Cancel</button>
+        <button type="submit" class="modal-save">Log It</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Add Plant Modal ───────────────────────────────────────────────── -->
+<div class="modal-backdrop" id="modal-add-plant" role="dialog" aria-modal="true" aria-label="Add Plant">
+  <div class="modal-box">
+    <div class="modal-header"><span class="modal-icon">🌱</span> Add a Plant</div>
+    <form id="modal-add-plant-form">
+      <div class="modal-field">
+        <label>Plant Name <small>(required)</small></label>
+        <input type="text" id="ap-name" placeholder="e.g., Tomatoes" required maxlength="60">
+      </div>
+      <div class="modal-field" style="display:flex;gap:12px">
+        <div style="flex:1">
+          <label>Icon (emoji)</label>
+          <input type="text" id="ap-icon" value="🌱" maxlength="4" style="font-size:1.4rem;text-align:center">
+        </div>
+        <div style="flex:3">
+          <label>Scientific Name <small>(optional)</small></label>
+          <input type="text" id="ap-sci" placeholder="e.g., Solanum lycopersicum" maxlength="80">
+        </div>
+      </div>
+      <div class="modal-field">
+        <label>Weekly Water Need</label>
+        <select id="ap-water">
+          <option value="0.5">0.5" — drought-tolerant (herbs, succulents)</option>
+          <option value="1.0" selected>1.0" — standard (most plants, lawn)</option>
+          <option value="1.5">1.5" — water-loving (vegetables, annuals)</option>
+          <option value="2.0">2.0" — very thirsty (tropical, containers)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel" onclick="closeModal('modal-add-plant')">Cancel</button>
+        <button type="submit" class="modal-save">Add Plant</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── First-run Setup Modal ─────────────────────────────────────────── -->
+<div class="modal-backdrop" id="modal-setup" role="dialog" aria-modal="true" aria-label="Setup">
+  <div class="modal-box setup-modal">
+    <div class="modal-header" style="border-bottom:none;padding-bottom:4px">🌱 Welcome to Garden Intelligence</div>
+    <p class="setup-sub">Let's set your location so weather, soil data, and plant recommendations are accurate for your garden.</p>
+    <p class="setup-privacy">🔒 Only your coordinates are used — sent directly to Open-Meteo's free weather API. Nothing is shared or stored externally.</p>
+    <div class="setup-btns">
+      <button class="ql-btn ql-water" id="setup-geo-btn" style="flex:1">📡 Use My Location</button>
+      <a href="/settings" class="ql-btn ql-mow" style="flex:1;text-align:center;text-decoration:none">✏ Enter ZIP Code</a>
+    </div>
+    <button class="modal-cancel" id="setup-skip" style="margin-top:12px;width:100%">Skip for now</button>
+  </div>
+</div>
+
+
+<!-- ── Modal: Upload Photo ──────────────────────────────────────────── -->
+<div class="modal-backdrop" id="modal-upload-photo" role="dialog" aria-modal="true" aria-label="Upload Photo">
+  <div class="modal-box">
+    <div class="modal-header"><span class="modal-icon">📷</span> Add Photo</div>
+    <div id="upload-photo-preview" style="margin-bottom:14px;min-height:40px;text-align:center"></div>
+    <form id="modal-upload-photo-form">
+      <div class="modal-field">
+        <label>Caption <small>(optional)</small></label>
+        <input type="text" id="upload-caption-input" placeholder="e.g., Week 3, full bloom…" maxlength="120">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel" onclick="closeModal('modal-upload-photo')">Cancel</button>
+        <button type="submit" class="modal-save">Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Toast ─────────────────────────────────────────────────────────── -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/static/main.js?v=13"></script>
+</body>
+</html>

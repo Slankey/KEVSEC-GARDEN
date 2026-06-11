@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garden Settings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=7">
+<script>
+(function(){
+  var t = localStorage.getItem('garden-theme');
+  if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches))
+    document.documentElement.classList.add('dark');
+})();
+</script>
+<style>
+.settings-page { max-width: 520px; margin: 0 auto; padding: 24px 16px 48px; }
+.settings-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+.settings-title { font-size: 20px; font-weight: 600; color: var(--text1); margin-bottom: 4px; }
+.settings-sub   { font-size: 13px; color: var(--text3); margin-bottom: 20px; }
+.settings-label { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; display: block; }
+.settings-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text1); font-size: 15px; outline: none; }
+.settings-input:focus { border-color: var(--green); }
+.settings-row   { margin-bottom: 16px; }
+.settings-btn   { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; background: var(--green); color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+.settings-btn:hover { opacity: .88; }
+.settings-btn:disabled { opacity: .5; cursor: default; }
+.geo-btn  { background: var(--card-bg); color: var(--text1); border: 1px solid var(--border); padding: 10px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; margin-bottom: 12px; width: 100%; }
+.geo-btn:hover { border-color: var(--green); }
+.divider  { text-align: center; font-size: 12px; color: var(--text3); margin: 12px 0; }
+.result-box { background: var(--bg); border: 1px solid var(--green); border-radius: 8px; padding: 14px; margin-top: 16px; display: none; }
+.result-box.visible { display: block; }
+.result-location { font-size: 16px; font-weight: 600; color: var(--text1); }
+.result-detail   { font-size: 12px; color: var(--text3); margin-top: 4px; }
+.result-zone     { display: inline-block; padding: 2px 8px; background: var(--green); color: #fff; border-radius: 12px; font-size: 12px; font-weight: 700; margin-top: 6px; }
+.error-msg  { color: #e05252; font-size: 13px; margin-top: 10px; display: none; }
+.current-loc { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 20px; }
+.current-loc-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.current-loc-val { font-size: 15px; font-weight: 600; color: var(--text1); }
+.back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--text3); font-size: 14px; text-decoration: none; margin-bottom: 20px; }
+.back-link:hover { color: var(--text1); }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="header-left">
+    <span class="header-logo">🌱</span>
+    <div>
+      <div class="header-title">Garden Settings</div>
+      <div class="header-sub" id="hdr-sub">Location &amp; Preferences</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <a href="/" class="logout-btn">← Dashboard</a>
+  </div>
+</header>
+
+<div class="settings-page">
+
+  <div class="settings-card">
+    <div class="settings-title">📍 Your Location</div>
+    <div class="settings-sub">Set your location so weather, soil data, and plant recommendations are accurate for your garden.</div>
+
+    <div class="current-loc">
+      <div class="current-loc-label">Current Location</div>
+      <div class="current-loc-val" id="cur-loc">{{ settings.location_label }}</div>
+      <div class="result-detail">{{ settings.lat }}, {{ settings.lon }} · Zone {{ settings.zone }} · {{ settings.tz }}</div>
+    </div>
+
+    <!-- Browser geolocation -->
+    <button class="geo-btn" id="btn-geo">
+      <span>📡</span> Detect My Location (GPS)
+    </button>
+    <div class="divider">— or enter your ZIP code —</div>
+
+    <!-- ZIP form -->
+    <form id="zip-form">
+      <div class="settings-row">
+        <label class="settings-label" for="zip-input">ZIP Code</label>
+        <input class="settings-input" type="text" id="zip-input" name="zipcode"
+               placeholder="e.g. 53074" maxlength="10"
+               value="{{ settings.zipcode }}">
+      </div>
+      <button type="submit" class="settings-btn" id="zip-btn">
+        🔍 Find My Location
+      </button>
+    </form>
+
+    <div class="result-box" id="result-box">
+      <div class="result-location" id="result-city"></div>
+      <div class="result-detail" id="result-coords"></div>
+      <div class="result-zone" id="result-zone"></div>
+      <div style="margin-top:14px">
+        <button class="settings-btn" id="btn-save">✓ Save This Location</button>
+      </div>
+    </div>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <div class="settings-card">
+    <div class="settings-title">🌿 Tracked Plants</div>
+    <div class="settings-sub">These plants are tracked for watering recommendations. Plant management coming soon.</div>
+    <ul style="margin:0;padding:0 0 0 20px;color:var(--text2);font-size:14px;line-height:2">
+      <li>🌿 Lawn (Mixed cool-season turf)</li>
+      <li>🌸 Azaleas (Rhododendron spp.)</li>
+      <li>🌼 Wildflowers (Native Wisconsin mix)</li>
+      <li>🐱 Catnip (Nepeta cataria)</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+let pendingSettings = null;
+
+const $ = id => document.getElementById(id);
+
+function showError(msg) {
+  const el = $('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function clearError() { $('error-msg').style.display = 'none'; }
+
+async function geocodeAndPreview(body) {
+  clearError();
+  $('result-box').classList.remove('visible');
+  try {
+    const r = await fetch('/api/settings', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({...body, _preview: true}),
+    });
+    // We'll save directly — show confirmation immediately
+    const data = await r.json();
+    if (!r.ok || data.error) { showError(data.error || 'Failed'); return; }
+    pendingSettings = data.settings;
+    $('result-city').textContent = data.settings.location_label;
+    $('result-coords').textContent = data.settings.lat + ', ' + data.settings.lon + ' · ' + data.settings.tz;
+    $('result-zone').textContent = 'Zone ' + data.settings.zone;
+    $('result-box').classList.add('visible');
+  } catch(e) { showError('Network error: ' + e.message); }
+}
+
+$('zip-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const zip = $('zip-input').value.trim();
+  if (!zip) { showError('Enter a ZIP code'); return; }
+  const btn = $('zip-btn');
+  btn.disabled = true; btn.textContent = '🔍 Looking up…';
+  await geocodeAndPreview({ zipcode: zip });
+  btn.disabled = false; btn.textContent = '🔍 Find My Location';
+});
+
+$('btn-geo').addEventListener('click', () => {
+  if (!navigator.geolocation) { showError('Geolocation not supported'); return; }
+  $('btn-geo').textContent = '📡 Detecting…';
+  navigator.geolocation.getCurrentPosition(async pos => {
+    $('btn-geo').textContent = '📡 Detect My Location (GPS)';
+    await geocodeAndPreview({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+  }, err => {
+    $('btn-geo').textContent = '📡 Detect My Location (GPS)';
+    showError('Location blocked: ' + err.message);
+  });
+});
+
+$('btn-save').addEventListener('click', async () => {
+  if (!pendingSettings) return;
+  $('btn-save').disabled = true; $('btn-save').textContent = 'Saving…';
+  $('cur-loc').textContent = pendingSettings.location_label;
+  $('result-box').classList.remove('visible');
+  $('btn-save').textContent = '✓ Saved!';
+  setTimeout(() => { $('btn-save').disabled = false; $('btn-save').textContent = '✓ Save This Location'; }, 2000);
+});
+</script>
+</body>
+</html>

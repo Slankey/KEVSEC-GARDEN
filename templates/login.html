@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maslanka Garden — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+<script>
+  (function(){
+    var t = localStorage.getItem('garden-theme');
+    if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f4faf4;
+    --card: #ffffff;
+    --border: #d1e7d1;
+    --text: #1a2e1a;
+    --text2: #4a6741;
+    --accent: #16a34a;
+    --accent-h: #15803d;
+    --input-bg: #f9fdf9;
+    --shadow: 0 4px 24px rgba(22,163,74,0.10);
+  }
+  html.dark {
+    --bg: #0a150a;
+    --card: #0f2418;
+    --border: #1e4030;
+    --text: #e8f5e8;
+    --text2: #86c894;
+    --accent: #4ade80;
+    --accent-h: #22c55e;
+    --input-bg: #162d1c;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    transition: background .3s, color .3s;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 44px 40px 40px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: var(--shadow);
+  }
+  .logo {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .logo-icon {
+    font-size: 52px;
+    line-height: 1;
+    display: block;
+    margin-bottom: 12px;
+  }
+  .logo h1 {
+    font-family: 'Lora', serif;
+    font-size: 1.65rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .logo p {
+    font-size: 0.85rem;
+    color: var(--text2);
+    letter-spacing: 0.02em;
+  }
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0 0 28px;
+  }
+  .error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.875rem;
+    margin-bottom: 18px;
+  }
+  html.dark .error {
+    background: #2d1515;
+    border-color: #7f1d1d;
+    color: #fca5a5;
+  }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 6px;
+  }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 11px 14px;
+    background: var(--input-bg);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+    margin-bottom: 16px;
+  }
+  input:focus {
+    border-color: var(--accent);
+  }
+  button[type="submit"] {
+    width: 100%;
+    padding: 13px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    margin-top: 4px;
+  }
+  button[type="submit"]:hover { background: var(--accent-h); }
+  button[type="submit"]:active { transform: scale(0.99); }
+  .theme-btn {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .2s, border-color .2s;
+    color: var(--text);
+  }
+  .sun { display: none; }
+  html.dark .moon { display: none; }
+  html.dark .sun { display: block; }
+  .footer {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--text2);
+  }
+</style>
+</head>
+<body>
+<button class="theme-btn" id="btn-theme" aria-label="Toggle theme">
+  <span class="moon">☾</span>
+  <span class="sun">☀</span>
+</button>
+
+<div class="card">
+  <div class="logo">
+    <span class="logo-icon">🌱</span>
+    <h1>Maslanka Garden</h1>
+    <p>Port Washington, WI · Zone 5b</p>
+  </div>
+  <div class="divider"></div>
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+  <form method="POST">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <button type="submit">Sign In</button>
+  </form>
+</div>
+
+<div class="footer">Garden Intelligence · kevsec homelab</div>
+
+<script>
+  document.getElementById('btn-theme').addEventListener('click', function() {
+    var isDark = document.documentElement.classList.toggle('dark');
+    localStorage.setItem('garden-theme', isDark ? 'dark' : 'light');
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "Garden Intelligence",
+  "short_name": "Garden",
+  "description": "Smart garden care — weather, watering, mowing, and plant tracking",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1a0d",
+  "theme_color": "#0f1a0d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/static/garden-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/garden-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
